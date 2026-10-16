@@ -1,0 +1,50 @@
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: mail-template-role-view
+  labels:
+    halo.run/role-template: "true"
+  annotations:
+    rbac.authorization.halo.run/module: "邮件模板"
+    rbac.authorization.halo.run/display-name: "查看邮件模板"
+    rbac.authorization.halo.run/ui-permissions: |
+      ["plugin:mail-template:view"]
+rules:
+  - apiGroups: ["console.api.mail-template.halo.run"]
+    resources: ["mailtemplates", "system-properties"]
+    verbs: ["get", "list"]
+---
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: mail-template-role-manage
+  labels:
+    halo.run/role-template: "true"
+  annotations:
+    rbac.authorization.halo.run/module: "邮件模板"
+    rbac.authorization.halo.run/display-name: "管理邮件模板"
+    rbac.authorization.halo.run/ui-permissions: |
+      ["plugin:mail-template:manage"]
+rules:
+  - apiGroups: ["console.api.mail-template.halo.run"]
+    resources: ["mailtemplates"]
+    verbs: ["update", "delete"]
+  - apiGroups: ["console.api.mail-template.halo.run"]
+    resources: ["mailtemplates/validate"]
+    verbs: ["create"]
+---
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: mail-template-role-verify
+  labels:
+    halo.run/role-template: "true"
+  annotations:
+    rbac.authorization.halo.run/module: "邮件模板"
+    rbac.authorization.halo.run/display-name: "验证发送邮件模板"
+    rbac.authorization.halo.run/ui-permissions: |
+      ["plugin:mail-template:verify"]
+rules:
+  - apiGroups: ["console.api.mail-template.halo.run", "api.mail.template.kunkunyu.com"]
+    resources: ["mailtemplates/verify-send"]
+    verbs: ["create"]
