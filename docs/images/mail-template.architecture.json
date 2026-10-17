@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "邮件模板：管理入口、覆盖与通知",
+    "locale": "zh-CN",
+    "output": "docs/images/mail-template.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:Hanserwei/plugin-mail-template.git",
+      "revision": "ea81aeaaf95ca260bbe4b38e728fe28589198748",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "clients",
+      "type": "frontend",
+      "label": "Console / halo-cli",
+      "sublabel": "会话或令牌 · 按操作授权",
+      "tag": "CLI 验证发送需 --yes",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        190,
+        94
+      ],
+      "sources": [
+        {
+          "path": "ui/src/views/MailTemplateView.vue",
+          "line": 76,
+          "end_line": 150
+        },
+        {
+          "path": "README.md",
+          "line": 209,
+          "end_line": 230
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Console API",
+      "sublabel": "mailtemplates / system-properties",
+      "tag": "console.api.mail-template.halo.run",
+      "pos": [
+        340,
+        40
+      ],
+      "size": [
+        230,
+        94
+      ],
+      "sources": [
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/endpoint/MailTemplateContractEndpoint.java",
+          "line": 36,
+          "end_line": 138
+        }
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "external",
+      "label": "可选 MCP Server",
+      "sublabel": "查询、更新、还原、验证发送",
+      "tag": "无独立 validate 工具",
+      "pos": [
+        40,
+        240
+      ],
+      "size": [
+        190,
+        94
+      ],
+      "sources": [
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/mcp/McpToolConfiguration.java",
+          "line": 9,
+          "end_line": 17
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/mcp/MailTemplateMcpToolProvider.java",
+          "line": 54,
+          "end_line": 63
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/mcp/MailTemplateMcpToolProvider.java",
+          "line": 230,
+          "end_line": 273
+        }
+      ]
+    },
+    {
+      "id": "service",
+      "type": "backend",
+      "label": "邮件模板服务",
+      "sublabel": "同一服务执行模板操作",
+      "tag": "MailTemplateService",
+      "pos": [
+        340,
+        240
+      ],
+      "size": [
+        230,
+        94
+      ],
+      "sources": [
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/endpoint/MailTemplateContractEndpoint.java",
+          "line": 141,
+          "end_line": 174
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/MailTemplateServiceImpl.java",
+          "line": 137,
+          "end_line": 162
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/MailTemplateServiceImpl.java",
+          "line": 291,
+          "end_line": 329
+        }
+      ]
+    },
+    {
+      "id": "templates",
+      "type": "database",
+      "label": "默认模板与自定义覆盖",
+      "sublabel": "每语言取最新，再按站点语言回退",
+      "tag": "PUT 先校验 / DELETE 只删覆盖",
+      "pos": [
+        740,
+        40
+      ],
+      "size": [
+        260,
+        94
+      ],
+      "sources": [
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/MailTemplateServiceImpl.java",
+          "line": 137,
+          "end_line": 181
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/MailTemplateSelection.java",
+          "line": 20,
+          "end_line": 59
+        }
+      ]
+    },
+    {
+      "id": "validate",
+      "type": "backend",
+      "label": "模拟校验 · validate",
+      "sublabel": "Thymeleaf + 模拟属性",
+      "tag": "不保存、不发信 ≠ 真实事件可渲染",
+      "pos": [
+        740,
+        240
+      ],
+      "size": [
+        260,
+        94
+      ],
+      "sources": [
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/endpoint/MailTemplateContractEndpoint.java",
+          "line": 165,
+          "end_line": 169
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/NotificationTemplateValidator.java",
+          "line": 30,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "backend",
+      "label": "显式验证发送 · verify-send",
+      "sublabel": "已保存有效模板 → 当前用户邮箱",
+      "tag": "先校验，再 emit Reason",
+      "pos": [
+        740,
+        440
+      ],
+      "size": [
+        260,
+        94
+      ],
+      "sources": [
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/MailTemplateServiceImpl.java",
+          "line": 291,
+          "end_line": 329
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/MailTemplateServiceImpl.java",
+          "line": 359,
+          "end_line": 377
+        }
+      ]
+    },
+    {
+      "id": "halo",
+      "type": "messagebus",
+      "label": "Halo 异步通知",
+      "sublabel": "通知渠道继续处理与投递",
+      "tag": "HTTP 200 ≠ SMTP 接收或最终投递",
+      "pos": [
+        340,
+        440
+      ],
+      "size": [
+        230,
+        94
+      ],
+      "sources": [
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/service/impl/MailTemplateServiceImpl.java",
+          "line": 303,
+          "end_line": 329
+        },
+        {
+          "path": "src/main/java/com/kunkunyu/template/mail/endpoint/MailTemplateContractEndpoint.java",
+          "line": 172,
+          "end_line": 174
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-api",
+      "from": "clients",
+      "to": "api",
+      "label": "HTTP 请求",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-service",
+      "from": "api",
+      "to": "service",
+      "label": "委托",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mcp-service",
+      "from": "mcp",
+      "to": "service",
+      "label": "直接调用"
+    },
+    {
+      "id": "manage",
+      "from": "service",
+      "to": "templates",
+      "label": "查询 / 保存 / 还原"
+    },
+    {
+      "id": "simulate",
+      "from": "service",
+      "to": "validate",
+      "label": "API / CLI 校验"
+    },
+    {
+      "id": "verify-send",
+      "from": "service",
+      "to": "verify",
+      "label": "显式发送"
+    },
+    {
+      "id": "emit",
+      "from": "verify",
+      "to": "halo",
+      "label": "异步通知",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "入口差异",
+      "items": [
+        "Console「验证模板」调用 verify-send，发送已保存模板；候选校验使用 API 或 CLI。",
+        "MCP 为可选适配器，直接复用服务；更新时仍会校验。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "覆盖与投递边界",
+      "items": [
+        "首次编辑基于有效默认模板创建覆盖；修改语言后，保存结果可能不再生效。",
+        "模拟校验不覆盖所有真实事件分支；验证发送后请检查渠道配置、Halo 日志与收件箱。"
+      ]
+    }
+  ]
+}

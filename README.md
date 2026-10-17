@@ -1,8 +1,50 @@
 # plugin-mail-template
 
+[![CI](https://github.com/hanserwei/plugin-mail-template/actions/workflows/ci.yaml/badge.svg)](https://github.com/hanserwei/plugin-mail-template/actions/workflows/ci.yaml)
+[![Halo ≥ 2.26.0](https://img.shields.io/badge/Halo-%E2%89%A5%202.26.0-0F1689)](https://github.com/halo-dev/halo)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+
 Halo 邮件模板管理插件，可查看通知原因对应的有效模板、编辑自定义模板、还原默认模板，并校验模板或向当前用户发送验证通知。
 
 由 [hanserwei](https://github.com/hanserwei) 独立维护，项目地址为 [hanserwei/plugin-mail-template](https://github.com/hanserwei/plugin-mail-template)。使用 **GPL-3.0** 许可证，完整条款见 [LICENSE](LICENSE)。
+
+[下载 Release](https://github.com/hanserwei/plugin-mail-template/releases) · [安装与快速上手](#安装与升级) · [工作原理](#工作原理) · [Console API](#console-api) · [halo-cli](#halo-cli-调用) · [可选 MCP](#mcp-server-集成) · [开发与构建](#开发与构建)
+
+## 功能概览
+
+| 能力 | 使用方式与边界 |
+| --- | --- |
+| 查看与编辑 | Console 提供模板列表、标题与 HTML 正文编辑；API 还支持纯文本正文和语言，CLI 提供模板导入导出 |
+| 自定义覆盖与还原 | 基于有效模板创建覆盖；还原只删除自定义覆盖，保留默认模板；生效结果遵循 Halo 的语言与创建时间规则 |
+| 模拟校验 | API / CLI 可校验候选内容，不保存、不发送；保存操作也会先校验 |
+| 验证发送 | 显式操作后，使用已保存的有效模板向当前用户邮箱发起通知；Halo 异步处理，需另查实际投递结果 |
+| 可选 MCP | 安装 Halo MCP Server 后提供查询、更新、还原与验证发送工具，直接复用模板服务 |
+
+## 工作原理
+
+![邮件模板管理架构：Console 与 CLI 经 Console API、可选 MCP 直接调用模板服务，分为模板覆盖管理、模拟校验与显式验证发送，再交由 Halo 异步通知](docs/images/mail-template.svg)
+
+[查看 PNG](docs/images/mail-template.png) · [查看 SVG](docs/images/mail-template.svg) · [Archify 源文件](docs/images/mail-template.architecture.json)
+
+Console 与 CLI 经 Console API 调用模板服务，可选 MCP 直接复用同一服务。独立 `validate` 只用模拟数据渲染候选内容；Console 的「验证模板」按钮实际调用 `verify-send`，发送已保存的有效模板。**校验通过不等于真实事件可渲染，验证发送返回 HTTP 200 也不等于邮件已投递。**
+
+<details>
+<summary>重建图示与导出图片</summary>
+
+图示使用 [Archify](https://github.com/tt-a1i/archify) 3.1.0 生成。源文件固定了取证时的仓库提交及源码范围；更新图示行为时，应同时核对并更新这些证据。在本仓库根目录，将 `ARCHIFY_BIN` 指向所安装版本的 `bin/archify.mjs` 后执行：
+
+```bash
+ARCHIFY_BIN=/path/to/archify/bin/archify.mjs
+node "$ARCHIFY_BIN" finalize architecture \
+  docs/images/mail-template.architecture.json \
+  docs/images/mail-template.html \
+  --repo-root . --quality showcase \
+  --out-dir /tmp/mail-template-archify-review --json
+```
+
+浏览器打开生成的 `docs/images/mail-template.html`，在「导出」菜单选择「SVG · 自动」以保留自包含的双主题样式，保存为同目录的 `mail-template.svg`；切换到浅色主题后选择「PNG」，保存为 `mail-template.png`。生成的 HTML 与机器相关的 receipt、日志和截图不纳入仓库；保留源文件及两种静态图片即可重建。更改源文件后再次生成时，给 `--out-dir` 使用新的临时目录。
+
+</details>
 
 ## 安装与升级
 
@@ -231,7 +273,7 @@ halo-cli mail-template verify <reason-type-name> --yes
 
 ## MCP Server 集成
 
-安装并启用 [Halo MCP Server](https://github.com/halo-dev/plugin-mcp-server) 1.x 后，可在访问密钥设置中开放本插件提供的模板查询、更新、还原、校验与验证发送能力。访问密钥仍须具备对应的 Halo 权限；还原会移除自定义覆盖，验证发送会产生真实通知，应在确认目标和意图后调用。
+安装并启用 [Halo MCP Server](https://github.com/halo-dev/plugin-mcp-server) 1.x 后，可在访问密钥设置中开放本插件提供的系统属性查询、模板列表、详情、更新、还原与验证发送工具。MCP 直接复用模板服务；更新时会执行校验，目前没有独立的候选 `validate` 工具，独立校验请使用 Console API 或 CLI。访问密钥仍须具备对应的 Halo 权限；还原会移除自定义覆盖，验证发送会产生真实通知，应在确认目标和意图后调用。
 
 未安装 MCP Server 时，不影响邮件模板插件的其他功能。
 
