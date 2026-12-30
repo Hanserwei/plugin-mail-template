@@ -30,22 +30,6 @@ class ConsoleContractTest {
     }
 
     @Test
-    void preservesPluginIdentityAndPackagesTheEsmBundle() {
-        var plugin = YAML.readTree(resource("plugin.yaml"));
-        assertEquals("plugin-mail-template", plugin.at("/metadata/name").asString());
-        assertEquals(OverrideKey.OWNER, plugin.at("/metadata/name").asString());
-        assertEquals(">=2.28.0", plugin.at("/spec/requires").asString());
-        assertFalse(plugin.at("/spec/enabled").asBoolean());
-        var manifest = JSON.readTree(resource("ui/ui-plugin.json"));
-        assertEquals("esm", manifest.required("format").asString());
-        for (var part : Set.of("entry", "style")) {
-            var path = manifest.required(part).asString();
-            assertTrue(path.startsWith("./"));
-            assertNotNull(getClass().getResource("/ui/" + path.substring(2)), path);
-        }
-    }
-
-    @Test
     void keepsTheThreeOriginalRolesAndRestrictsEachToItsOwnOperations() {
         try (var roles = YAML.readerFor(JsonNode.class)
             .<JsonNode>readValues(resource("extensions/role-template.yaml"))) {

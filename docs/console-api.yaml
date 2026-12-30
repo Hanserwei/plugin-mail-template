@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Mail Template Console API
-  version: 2.0.0-alpha.1
-  description: Phase 3。所有操作均由 Halo Console 鉴权，路径参数使用 ReasonType 的资源名。
+  version: 2.0.0
+  description: 所有操作均由 Halo Console 鉴权，路径参数使用 ReasonType 的资源名。
 servers:
   - url: /apis/console.api.mail-template.halo.run/v1alpha1
 paths:

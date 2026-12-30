@@ -46,12 +46,35 @@ tasks.named('processTestResources') {
 
 tasks.named('test') {
     useJUnitPlatform()
+    exclude '**/PluginJarTest.class'
+}
+
+def uiDist = project(':ui').layout.buildDirectory.dir('dist')
+def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+
+tasks.register('verifyPluginJar', Test) {
+    group = 'verification'
+    description = 'Check the final Halo plugin descriptor, Console assets and release contents.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    include '**/PluginJarTest.class'
+    inputs.file(pluginJar)
+    inputs.dir(uiDist)
+    systemProperty 'plugin.jar', pluginJar.get().asFile
+    systemProperty 'plugin.version', project.version
+    systemProperty 'plugin.uiDist', uiDist.get().asFile
+    testLogging.exceptionFormat = 'full'
+}
+
+tasks.named('check') {
+    dependsOn 'verifyPluginJar'
 }
 
 tasks.named('processResources') {
     dependsOn ':ui:assemble'
-    from(project(':ui').layout.buildDirectory.dir('dist')) {
-        into 'ui'
+    from(uiDist) {
+        into 'console'
     }
 }
 
