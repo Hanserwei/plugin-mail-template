@@ -11,6 +11,11 @@ import * as api from './api';
 import MailTemplates from './MailTemplates.vue';
 import { insertion, variableCompletions } from './variables';
 
+// CodeMirror measures text ranges on the next animation frame. jsdom implements
+// zero-sized geometry for elements only. Keep this fallback local to the editor suite.
+Range.prototype.getClientRects ??= () => document.body.getClientRects();
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 const locale = getComponentsLocale();
 const originalPermissions = utils.permission.getUserPermissions();
 const system = [{ name: 'catalog.example', type: 'string', description: 'From system endpoint' }];
@@ -265,6 +270,7 @@ it('selects the failing tab and highlights the one-based gutter and source locat
   const { wrapper, button, editor } = await open();
   await button('validate').trigger('click');
   await flushPromises();
+  await new Promise<number>(requestAnimationFrame);
   expect(validate).toHaveBeenCalledWith('login', { ...saved, language: 'default' });
   expect(button('rawBody').attributes('aria-pressed')).toBe('true');
   expect(wrapper.get('.cm-gutterElement.mt-invalid-line').text()).toBe('2');
