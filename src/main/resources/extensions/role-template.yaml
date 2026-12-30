@@ -7,11 +7,11 @@ metadata:
   annotations:
     rbac.authorization.halo.run/module: 邮件模板
     rbac.authorization.halo.run/display-name: 查看邮件模板
-    rbac.authorization.halo.run/description: 查看通知类型、邮件模板内容和可用的系统变量。
+    rbac.authorization.halo.run/description: 查看通知类型、模板和系统变量，导出自定义模板。
     rbac.authorization.halo.run/ui-permissions: '["plugin:mail-template:view"]'
 rules:
   - apiGroups: ["console.api.mail-template.halo.run"]
-    resources: ["mailtemplates", "system-properties"]
+    resources: ["mailtemplates", "system-properties", "mailtemplatebundles"]
     verbs: ["get", "list"]
 ---
 apiVersion: v1alpha1
@@ -23,7 +23,7 @@ metadata:
   annotations:
     rbac.authorization.halo.run/module: 邮件模板
     rbac.authorization.halo.run/display-name: 管理邮件模板
-    rbac.authorization.halo.run/description: 编辑、校验和预览邮件模板，或按语言恢复默认模板。
+    rbac.authorization.halo.run/description: 编辑、导入、校验和预览邮件模板，或按语言恢复默认模板。
     rbac.authorization.halo.run/dependencies: '["mail-template-role-view"]'
     rbac.authorization.halo.run/ui-permissions: '["plugin:mail-template:manage"]'
 rules:
@@ -31,7 +31,7 @@ rules:
     resources: ["mailtemplates"]
     verbs: ["update", "delete"]
   - apiGroups: ["console.api.mail-template.halo.run"]
-    resources: ["mailtemplates/validate", "mailtemplates/preview"]
+    resources: ["mailtemplates/validate", "mailtemplates/preview", "mailtemplatebundles"]
     verbs: ["create"]
 ---
 apiVersion: v1alpha1
@@ -43,7 +43,7 @@ metadata:
   annotations:
     rbac.authorization.halo.run/module: 邮件模板
     rbac.authorization.halo.run/display-name: 试发邮件模板
-    rbac.authorization.halo.run/description: 将已保存的模板试发至当前用户已验证的邮箱。
+    rbac.authorization.halo.run/description: 将草稿或已保存的模板试发至指定邮箱，默认使用本人已验证邮箱。
     rbac.authorization.halo.run/dependencies: '["mail-template-role-view"]'
     rbac.authorization.halo.run/ui-permissions: '["plugin:mail-template:verify"]'
 rules:

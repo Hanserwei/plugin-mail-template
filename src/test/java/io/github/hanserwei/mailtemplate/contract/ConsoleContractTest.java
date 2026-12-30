@@ -53,11 +53,11 @@ class ConsoleContractTest {
                 .collect(Collectors.toMap(role -> role.at("/metadata/name").asString(), role -> role));
             assertEquals(3, byName.size());
             checkRole(byName, "view", """
-                [{"resources":["mailtemplates","system-properties"],"verbs":["get","list"]}]
+                [{"resources":["mailtemplates","system-properties","mailtemplatebundles"],"verbs":["get","list"]}]
                 """);
             checkRole(byName, "manage", """
                 [{"resources":["mailtemplates"],"verbs":["update","delete"]},
-                 {"resources":["mailtemplates/validate","mailtemplates/preview"],"verbs":["create"]}]
+                 {"resources":["mailtemplates/validate","mailtemplates/preview","mailtemplatebundles"],"verbs":["create"]}]
                 """);
             checkRole(byName, "verify", """
                 [{"resources":["mailtemplates/verify-send"],"verbs":["create"]}]
@@ -94,6 +94,8 @@ class ConsoleContractTest {
         "post, /mailtemplates/{reasonTypeName}/validate,   ValidateMailTemplate,              manage",
         "post, /mailtemplates/{reasonTypeName}/preview,    PreviewMailTemplate,               manage",
         "post, /mailtemplates/{reasonTypeName}/verify-send,VerifySendMailTemplate,            verify",
+        "get,  /mailtemplatebundles,                       ExportMailTemplates,               view",
+        "post, /mailtemplatebundles,                       ImportMailTemplates,               manage",
         "get,  /system-properties,                         ListMailTemplateSystemProperties,  view"
     })
     void preservesOperationsAndUiPermissions(String method, String path, String id, String permission) {
@@ -106,17 +108,21 @@ class ConsoleContractTest {
     }
 
     @Test
-    void separatesUnsavedPreviewsFromBodylessVerification() {
+    void preservesFlatDraftsAndMakesVerificationBodyOptional() {
         var api = YAML.readTree(resource("console-api.yaml"));
         var paths = api.required("paths");
         var preview = paths.required(ITEM + "/preview").required("post");
-        assertEquals("#/components/requestBodies/Draft", preview.at("/requestBody/$ref").asString());
+        assertEquals("#/components/schemas/RenderRequest",
+            preview.at("/requestBody/content/application~1json/schema/$ref").asString());
+        assertTrue(api.at("/components/schemas/RenderRequest/properties").has("variables"));
+        assertTrue(api.at("/components/schemas/Preview/properties").has("renderedHtmlBody"));
         var draft = api.at("/components/schemas/Draft");
         assertFalse(draft.required("additionalProperties").asBoolean());
         assertEquals(Set.of("title", "htmlBody", "rawBody", "language"),
             Set.copyOf(draft.required("properties").propertyNames()));
         var verify = paths.required(ITEM + "/verify-send").required("post");
-        assertFalse(verify.has("requestBody"));
+        assertFalse(verify.required("requestBody").required("required").asBoolean());
+        assertTrue(api.at("/components/schemas/VerifyRequest/properties").has("recipient"));
         assertTrue(verify.required("responses").has("200"));
     }
 }

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Mail Template Console API
   version: 2.0.0-alpha.1
-  description: Phase 1 设计稿。所有操作均由 Halo Console 鉴权，路径参数使用 ReasonType 的资源名。
+  description: Phase 2。所有操作均由 Halo Console 鉴权，路径参数使用 ReasonType 的资源名。
 servers:
   - url: /apis/console.api.mail-template.halo.run/v1alpha1
 paths:
@@ -95,10 +95,14 @@ paths:
       operationId: PreviewMailTemplate
       x-halo-ui-permission: plugin:mail-template:manage
       description: 在内存中合并草稿并使用服务端样例渲染。无写入和投递。
-      requestBody: {$ref: '#/components/requestBodies/Draft'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RenderRequest'}
       responses:
         '200':
-          description: 渲染后的三段内容，不含投递时附加的页脚。
+          description: 渲染后的三段内容。includeFooter 可附加使用无效退订地址的示例 HTML 页脚。
           headers:
             Cache-Control:
               required: true
@@ -122,11 +126,47 @@ paths:
     post:
       operationId: VerifySendMailTemplate
       x-halo-ui-permission: plugin:mail-template:verify
-      description: 无请求体，仅向本人已验证邮箱试发已保存版本。
+      description: 可试发未保存的草稿，缺省使用已保存版本和本人已验证邮箱。每次只接受一个收件地址。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VerifyRequest'}
       parameters:
         - $ref: '#/components/parameters/Language'
       responses:
         '200': {description: 邮件已提交至 SMTP，无响应体。}
+        default: {$ref: '#/components/responses/Error'}
+  /mailtemplatebundles:
+    get:
+      operationId: ExportMailTemplates
+      x-halo-ui-permission: plugin:mail-template:view
+      responses:
+        '200':
+          description: 导出全部可识别的自定义覆盖，不含内部注解。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Bundle'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: ImportMailTemplates
+      x-halo-ui-permission: plugin:mail-template:manage
+      description: 校验全部条目后按键创建或更新。写入按资源进行，遇并发冲突停止，已完成的写入仍保留。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Bundle'}
+      responses:
+        '200':
+          description: 写入成功的条目数。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported]
+                properties:
+                  imported: {type: integer}
         default: {$ref: '#/components/responses/Error'}
   /system-properties:
     get:
@@ -184,6 +224,45 @@ components:
         title: {type: string, minLength: 1, maxLength: 10000}
         rawBody: {type: string, maxLength: 524288}
         htmlBody: {type: string, maxLength: 524288}
+    RenderRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        language: {type: string, minLength: 1}
+        title: {type: string, minLength: 1, maxLength: 10000}
+        rawBody: {type: string, maxLength: 524288}
+        htmlBody: {type: string, maxLength: 524288}
+        variables: {type: object, description: 仅允许 ReasonType 声明的非系统属性}
+        includeFooter: {type: boolean, default: false}
+    VerifyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        language: {type: string, minLength: 1}
+        title: {type: string, minLength: 1, maxLength: 10000}
+        rawBody: {type: string, maxLength: 524288}
+        htmlBody: {type: string, maxLength: 524288}
+        variables: {type: object, description: 仅允许 ReasonType 声明的非系统属性}
+        recipient: {type: string, format: email}
+    Bundle:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, items]
+      properties:
+        apiVersion: {type: string, const: mail-template.halo.run/v1}
+        items:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [reasonTypeName, language, title, htmlBody, rawBody]
+            properties:
+              reasonTypeName: {type: string, minLength: 1}
+              language: {type: string, minLength: 1}
+              title: {type: string, minLength: 1, maxLength: 10000}
+              htmlBody: {type: string, maxLength: 524288}
+              rawBody: {type: string, maxLength: 524288}
     Detail:
       type: object
       required: [reasonType, template, customized, availableLanguages]
@@ -203,15 +282,15 @@ components:
           enum: [none, legacy, managed, shadowed, conflict, recovering]
     Preview:
       type: object
-      required: [targetLanguage, sourceLanguage, sourceName, sourceVersion, title, htmlBody, rawBody, warnings]
+      required: [targetLanguage, sourceLanguage, sourceName, sourceVersion, renderedTitle, renderedHtmlBody, renderedRawBody, warnings]
       properties:
         targetLanguage: {type: string}
         sourceLanguage: {type: string}
         sourceName: {type: string}
         sourceVersion: {type: integer, format: int64}
-        title: {type: string}
-        rawBody: {type: string}
-        htmlBody: {type: string}
+        renderedTitle: {type: string}
+        renderedRawBody: {type: string}
+        renderedHtmlBody: {type: string}
         warnings:
           type: array
           items: {type: string}

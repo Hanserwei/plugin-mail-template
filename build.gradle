@@ -12,8 +12,17 @@ repositories {
 dependencies {
     implementation platform('run.halo.tools.platform:plugin:2.28.0')
     compileOnly 'run.halo.app:api'
+    compileOnly 'run.halo.mcpserver:api:1.0.0'
 
     testImplementation 'run.halo.app:api'
+    testImplementation 'run.halo.mcpserver:api:1.0.0'
+    testImplementation 'org.springframework:spring-test'
+    testImplementation 'org.mockito:mockito-core'
+    testImplementation 'io.projectreactor:reactor-test'
+    testImplementation 'org.hamcrest:hamcrest'
+    testImplementation 'com.icegreen:greenmail:2.1.19'
+    // Halo's platform also manages JUnit 6. Keep the plugin tests on the JUnit 5 line.
+    testImplementation enforcedPlatform('org.junit:junit-bom:5.14.5')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'tools.jackson.dataformat:jackson-dataformat-yaml'
     testImplementation 'tools.jackson.core:jackson-databind'

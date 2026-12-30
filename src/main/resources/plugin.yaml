@@ -14,6 +14,8 @@ spec:
   homepage: https://github.com/hanserwei/plugin-mail-template
   repo: https://github.com/hanserwei/plugin-mail-template
   issues: https://github.com/hanserwei/plugin-mail-template/issues
+  pluginDependencies:
+    "mcp-server?": ">=1.0.0 & <2.0.0"
   license:
     - name: GPL-3.0
       url: https://github.com/hanserwei/plugin-mail-template/blob/main/LICENSE
