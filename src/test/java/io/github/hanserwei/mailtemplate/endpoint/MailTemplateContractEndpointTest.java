@@ -68,6 +68,10 @@ class MailTemplateContractEndpointTest extends TemplateFixture {
         assertEquals("Updated", saved.at("/template/spec/template/title").asString());
         assertEquals("", saved.at("/template/spec/template/htmlBody").asString());
         assertTrue(saved.get("customized").asBoolean());
+        assertEquals("en", saved.at("/customizedLanguages/0").asString());
+        assertEquals("default", saved.at("/defaultTemplate/language").asString());
+        assertEquals("基础-[(${code})]", saved.at("/defaultTemplate/title").asString());
+        assertFalse(saved.at("/defaultTemplate").has("metadata"));
         http.delete().uri(ITEM + "?language=en").header("If-Match", etag).exchange()
             .expectStatus().isEqualTo(412);
         http.delete().uri(ITEM + "?language=en").header("If-Match", after).exchange()

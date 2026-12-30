@@ -70,7 +70,7 @@ public final class MailTemplateService {
                     var items = result.getItems().stream().map(reason -> {
                         var name = reason.getMetadata().getName();
                         return new TemplateSet(name, grouped.getOrDefault(name, List.of()))
-                            .select(language, site.locale()).view(reason).detail();
+                            .select(language, site.locale()).view(reason, null).detail();
                     }).toList();
                     return new Page(page, size, result.getTotal(), items);
                 }));
@@ -106,7 +106,7 @@ public final class MailTemplateService {
             if (selection.source() == null) {
                 throw missing();
             }
-            return selection.view(context.type);
+            return context.set.detail(context.type, selection);
         });
     }
 
@@ -202,7 +202,7 @@ public final class MailTemplateService {
                 throw conflict();
             }
             selection.usable();
-            return selection.view(current.type);
+            return current.set.detail(current.type, selection);
         }));
     }
 

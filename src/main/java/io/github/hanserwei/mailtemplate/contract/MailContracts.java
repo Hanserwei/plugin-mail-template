@@ -26,7 +26,8 @@ public final class MailContracts {
     public record Page(int page, int size, long total, List<Detail> items) {}
     public record Detail(ReasonType reasonType, NotificationTemplate template, boolean customized,
                          String targetLanguage, String sourceLanguage, List<String> availableLanguages,
-                         String overrideState, NotificationTemplate savedOverride) {}
+                         String overrideState, NotificationTemplate savedOverride,
+                         List<String> customizedLanguages, Draft defaultTemplate) {}
     public record Versioned(Detail detail, String etag) {}
     public record Draft(String language, String title, String htmlBody, String rawBody) {
         public boolean hasContent() {

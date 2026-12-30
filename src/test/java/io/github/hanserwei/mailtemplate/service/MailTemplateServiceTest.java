@@ -72,6 +72,26 @@ class MailTemplateServiceTest extends TemplateFixture {
     }
 
     @Test
+    void diffUsesOriginalContentEvenWhenEveryFallbackHasAnOverride() {
+        add("old-zh", LOGIN, "zh", 2, "旧中文");
+        add("new-zh", LOGIN, "zh", 3, "新中文");
+        save("en", "English");
+        var row = service.listMailTemplates(1, 20, null).block().items().getFirst();
+        assertFalse(row.customized());
+        assertEquals(List.of("en"), row.customizedLanguages());
+        assertNull(row.defaultTemplate());
+        var original = save("default", "自定义").detail().defaultTemplate();
+        assertEquals("基础-[(${code})]", original.title());
+        save("zh", "自定义中文");
+        var fallback = save("zh_CN", "区域").detail().defaultTemplate();
+        assertEquals("zh", fallback.language());
+        assertEquals("新中文", fallback.title());
+        assertEquals(original, service.getMailTemplate(LOGIN, "en").block().detail().defaultTemplate());
+        store.remove("base");
+        assertNull(service.getMailTemplate(LOGIN, "en").block().detail().defaultTemplate());
+    }
+
+    @Test
     void createsIndependentLanguageCopiesAndRestoresOnlyTheRequestedKey() {
         var base = get("base");
         for (var language : List.of("default", "zh_CN", "en")) {

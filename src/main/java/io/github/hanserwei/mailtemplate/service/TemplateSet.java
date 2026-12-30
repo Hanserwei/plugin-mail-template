@@ -136,7 +136,8 @@ final class TemplateSet {
                 state = inherited;
             }
         }
-        return new Selection(target, source, own, state, languages);
+        var customized = owned.stream().map(t -> key(t).language()).distinct().sorted().toList();
+        return new Selection(target, source, own, state, languages, customized);
     }
 
     private String state(OverrideKey k, NotificationTemplate own) {
@@ -164,13 +165,36 @@ final class TemplateSet {
         return OverrideKey.fromLegacy(own).isPresent() ? "legacy" : "managed";
     }
 
+    // Compare against the newest non-plugin template in the first matching language.
+    // Even a "default" language record can itself have an override.
+    private NotificationTemplate baseline(OverrideKey target) {
+        for (var language : explicit(target.language())) {
+            var base = live.stream().filter(t -> valid(t) && !reserved(t)
+                    && language.equals(key(t).language()))
+                .reduce((a, b) -> newer(b, a) ? b : a);
+            if (base.isPresent()) {
+                return base.get();
+            }
+        }
+        return null;
+    }
+
     boolean canRestore(OverrideKey k) {
-        var keys = explicit(k.language());
-        return live.stream().anyMatch(t -> valid(t) && !reserved(t) && keys.contains(key(t).language()));
+        return baseline(k) != null;
+    }
+
+    Versioned detail(ReasonType type, Selection selection) {
+        var base = baseline(selection.target());
+        if (base == null) {
+            return selection.view(type, null);
+        }
+        var body = base.getSpec().getTemplate();
+        return selection.view(type, new Draft(key(base).language(), body.getTitle(),
+            body.getHtmlBody(), body.getRawBody()));
     }
 
     record Selection(OverrideKey target, NotificationTemplate source, NotificationTemplate own,
-                     String state, List<String> languages) {
+                     String state, List<String> languages, List<String> customizedLanguages) {
         String sourceLanguage() {
             return source == null ? null : key(source).language();
         }
@@ -192,9 +216,10 @@ final class TemplateSet {
             }
         }
 
-        Versioned view(ReasonType type) {
+        Versioned view(ReasonType type, Draft defaultTemplate) {
             var detail = new Detail(type, publicCopy(source), owned(source), target.language(),
-                sourceLanguage(), languages, state, own == source ? null : publicCopy(own));
+                sourceLanguage(), languages, state, own == source ? null : publicCopy(own),
+                customizedLanguages, defaultTemplate);
             return new Versioned(detail, etag(type));
         }
 

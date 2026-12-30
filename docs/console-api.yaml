@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Mail Template Console API
   version: 2.0.0-alpha.1
-  description: Phase 2。所有操作均由 Halo Console 鉴权，路径参数使用 ReasonType 的资源名。
+  description: Phase 3。所有操作均由 Halo Console 鉴权，路径参数使用 ReasonType 的资源名。
 servers:
   - url: /apis/console.api.mail-template.halo.run/v1alpha1
 paths:
@@ -277,6 +277,19 @@ components:
           type: array
           uniqueItems: true
           items: {type: string}
+        customizedLanguages:
+          type: array
+          uniqueItems: true
+          description: 此通知类型下存在插件自定义记录的所有语言，含被遮住的记录
+          items: {type: string}
+        defaultTemplate:
+          type: [object, 'null']
+          description: 单条 GET 和 PUT 返回的未覆盖基础内容，按目标语言回退。列表或无基础模板时为空
+          properties:
+            language: {type: string}
+            title: {type: string}
+            htmlBody: {type: [string, 'null']}
+            rawBody: {type: [string, 'null']}
         overrideState:
           type: string
           enum: [none, legacy, managed, shadowed, conflict, recovering]

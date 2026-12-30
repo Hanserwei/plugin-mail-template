@@ -1,6 +1,6 @@
 # 邮件模板重写设计 · Halo 2.28.1
 
-**Phase 2 已实现后端、协调器、HTTP 和可选 MCP 集成。** Console 目前只展示后端变量目录。接口参数见 [OpenAPI 3.1](console-api.yaml)，完整编辑器和真实 Halo 实例验收留在后续阶段。
+**Phase 3 已实现 Console 工作台、服务端草稿预览和按语言对比。** 后端沿用 Phase 2 的权限、协调器、HTTP 与可选 MCP 集成。接口参数见 [OpenAPI 3.1](console-api.yaml)，真实 Halo 实例验收见第 7 节。
 
 核对版本为本地 [Halo v2.28.1](../../halo/) 的 `800cb339` 和[旧插件](../../plugin-mail-template/)的 `3194bfc5`。通知类名均相对于 [Halo notification 源码目录](../../halo/application/src/main/java/run/halo/app/notification/)。开发服务器指向 2.28.1，编译用插件 BOM 和 UI 的最低兼容版本 2.28.0。
 
@@ -27,7 +27,7 @@
 
 - UI 权限为 `plugin:mail-template:<后缀>`。沿用 `mail-template-role-view`、`mail-template-role-manage`、`mail-template-role-verify`。后两者依赖 view，彼此独立。Halo 按 [RoleTemplate](../src/main/resources/extensions/role-template.yaml) 对资源和子资源鉴权。插件不自行计算角色继承、通配符或策略匹配。
 - 路由要求 view。编辑、保存、还原、导入、校验、预览需要 manage。试发草稿和已保存模板都需要 verify。授权 verify 即允许投递到指定的单个外部地址，管理员应只分配给可信用户。
-- Console 文案跟随 Halo 组件语言。配色只消费宿主提供的 `--ui-color-*` 和 `--ui-radius-*`。Console 语言切换不改邮件选择键。
+- Console 文案跟随 Halo 组件语言。工作台使用宿主提供的 `@halo-dev/design-tokens` 亮色与暗色变量。Console 语言切换不改邮件选择键。
 - PUT 和 validate 接受扁平 JSON 草稿，字段为 `title`、`rawBody`、`htmlBody`、`language`。省略即继承，正文允许空字符串清空。显式 null、非字符串、未知字段、空白标题或语言返回 400。validate 与 preview 允许 `{}`，PUT 拒绝 `{}`。validate 和 PUT 的模板错误返回 400，预览和试发的渲染错误返回 422。预览另接受 `variables` 和 `includeFooter`，试发另接受 `variables` 和 `recipient`。
 - [OpenAPI 3.1](console-api.yaml) 保留原 operationId。WebFlux `CustomEndpoint` 注册到 `mailTemplateApis` 分组。文档中的 `x-halo-ui-permission` 标明对应的 UI 权限。HTTP 鉴权由 Halo 的资源和子资源规则执行。
 
@@ -55,6 +55,8 @@
 5. 显式指定语言用于编辑或模拟。先找该键，再用较宽的语言键和 default 补齐缺失的基础内容。显式 default 只找 default。响应中 `targetLanguage` 表示操作目标，`sourceLanguage` 表示内容来源。PUT 在目标键创建新副本，不回写回退来源。无参数 PUT 沿用当前生效模板的键。详情无可用模板返回 404，列表保留空行。
 
 `customized` 继续描述所选内容是否来自本插件。新增 `availableLanguages` 和目标键的 `overrideState`，区分 none、legacy、managed、shadowed、conflict 和 recovering。当基础模板后来居上时，详情额外返回 `savedOverride` 供比较和导出，明确展示哪份在生效。任何返回值都要移除历史恢复注解和内部快照，避免把其他语言的备份嵌入响应。
+
+Phase 3 的列表和详情补充 `customizedLanguages`，列出该通知类型下有自定义记录的语言，便于筛选非站点语言的覆盖。单条 GET 和 PUT 还返回不带元数据的 `defaultTemplate`，只含语言、标题和两种正文。按目标语言的显式回退顺序查找，排除插件保留记录和无效记录，取首个可用语言中创建时间最新的一份。语言键 `default` 自身也可能有自定义记录，因此不能直接读取它作为 Diff 基线。列表不附带基线正文。没有基础模板时对比面板明确提示缺失。
 
 ### 2.3 升级、接管与还原
 
@@ -153,7 +155,7 @@ Cache-Control: no-store
 2. 根据 `ReasonType.spec.properties` 生成确定性的字符串、布尔值、数值、数组和对象样例。四个认证原因用固定的无效示例值。服务端保留 `site.{title,subtitle,logo,url}`、`subscriber.{id,displayName}`、`unsubscribeUrl`，拒绝变量覆盖。站点基本信息来自公开配置字段，外部地址按 `ExternalUrlSupplier.getRaw()` 处理。订阅者为虚构身份，链接指向 example.invalid。仅使用值对象，不向表达式提供容器、请求对象或用户实体。
 3. 与 [DefaultNotificationTemplateRender](../../halo/application/src/main/java/run/halo/app/notification/DefaultNotificationTemplateRender.java) 对齐字符串模板和 JVM Locale，分别渲染 title、rawBody、htmlBody，缺省正文按空串。传入 `includeFooter: true` 可在非空 HTML 中附加模拟退订页脚。试发的测试标记由适配器单独添加。validate、preview、保存前校验、试发共用相同的候选构造和渲染规则。
 4. **服务端模板执行受限**。草稿视为不可信输入。采用允许列表解析模板结构与表达式，限制为声明的属性访问、文字、条件、拼接和必要的内联语法。只为受支持的节点生成可执行模板，拒绝未识别的处理器与表达式。禁用任意方法和类型访问、Bean 访问、动态模板解析、外部片段、预处理和递归。原始 HTML 插值只接受清理后的允许字段。不能直接将草稿交给无限制的 SpringTemplateEngine，也不能只靠字符串黑名单。用核心八份模板做兼容性样本。旧模板超出子集时保留原文与导出能力，明确报告位置，禁止自动改写、执行或静默降级。
-5. 同步模板处理切到有界工作线程，限制任务队列和渲染输出。响应取消只用于减少过期工作，不能作为终止 CPU 任务的唯一保证。浏览器输入防抖约 300 ms，切换原因或语言时取消旧请求，按序号只展示最后一次返回。只在无任何授权的 sandbox iframe 中使用清理后的 srcdoc，加入禁止脚本、表单和外部网络请求的 CSP，去掉跳转、远程资源与事件处理器。标题、纯文本和错误用文本节点显示。禁止把返回的 HTML 直接写入 Console DOM。
+5. 同步模板处理切到有界工作线程，限制任务队列和渲染输出。响应取消只用于减少过期工作，不能作为终止 CPU 任务的唯一保证。浏览器输入防抖约 300 ms，切换原因或语言时取消旧请求，用每次请求独立的 `AbortSignal` 忽略过期响应。只在无任何授权的 sandbox iframe 中使用清理后的 srcdoc，加入禁止脚本、表单和外部网络请求的 CSP，去掉跳转、远程资源与事件处理器。标题、纯文本和错误用文本节点显示。禁止把返回的 HTML 直接写入 Console DOM。
 
 ### 4.2 错误与验收
 
@@ -223,4 +225,4 @@ Cache-Control: no-store
 | 预览 | 八份核心模板与旧模板样例、空串清空与省略、字段类型、受限语法、渲染上限、过期响应、iframe 隔离。断言无扩展写入、无发信调用 |
 | 权限 | Halo 真机检查 view、manage、verify 的独立组合和无权限直接请求。分别验证页面控件、接口 403、明暗主题和多语言文案 |
 
-Phase 2 的 JUnit 5 测试覆盖 WebFlux 路由、索引查询、版本与恢复分支、八份原生模板、MCP 授权和本机 SMTP 捕获。真实 Halo 的插件加载、RBAC 过滤链、跨版本升级及真实发件配置仍需在隔离环境中集成验收。
+Phase 3 的 Vitest 和 Vue Test Utils 用例覆盖控制台权限组合、按语言切换、语法位置、未保存离开、变量插入、试发请求、备份和 iframe 隔离。JUnit 5 测试覆盖基础模板对比、WebFlux 路由、索引查询、版本与恢复分支、八份原生模板、MCP 授权和本机 SMTP 捕获。真实 Halo 的插件加载、RBAC 过滤链、跨版本升级及真实发件配置仍需在隔离环境中集成验收。

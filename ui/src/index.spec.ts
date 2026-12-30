@@ -1,17 +1,9 @@
-import { getComponentsLocale, setComponentsLocale } from '@halo-dev/components';
 import tokenCatalog from '@halo-dev/design-tokens/tokens.json';
-import { afterEach, expect, it } from 'vitest';
-import { createSSRApp } from 'vue';
-import { renderToString } from 'vue/server-renderer';
+import { expect, it } from 'vitest';
 import plugin from './index';
-import MailTemplates from './MailTemplates.vue';
-import viewSource from './MailTemplates.vue?raw';
 import { messagesFor } from './messages';
 
-const originalLocale = getComponentsLocale();
-afterEach(() => setComponentsLocale(originalLocale));
-
-it('keeps the Tools route behind the original view permission', () => {
+it('keeps the original Tools route behind view permission', () => {
   expect(plugin.routes).toMatchObject([
     {
       parentName: 'ToolsRoot',
@@ -24,29 +16,31 @@ it('keeps the Tools route behind the original view permission', () => {
   ]);
 });
 
-it.each([
-  ['zh-CN', '邮件模板管理'],
-  ['zh-TW', '郵件範本管理'],
-  ['en', 'Mail templates'],
-  ['es', 'Plantillas de correo'],
-])('renders the read-only shell in %s without action controls', async (locale, title) => {
-  setComponentsLocale(locale);
-  const html = await renderToString(createSSRApp(MailTemplates));
-  expect(html).toContain(title);
-  expect(html).not.toMatch(/<(button|input|textarea|form)\b|draggable="true"/i);
-});
-
-it('falls back to English for an unknown console locale', () => {
+it('selects console messages independently of template language', () => {
+  expect(messagesFor('zh-CN').title).toBe('邮件模板管理');
+  expect(messagesFor('en').title).toBe('Mail templates');
+  expect(messagesFor('zh-TW').title).toBe('郵件範本管理');
+  expect(messagesFor('es').title).toBe('Plantillas de correo');
   expect(messagesFor('fr')).toEqual(messagesFor('en'));
+  expect(Object.keys(messagesFor('en')).sort()).toEqual(Object.keys(messagesFor('zh-CN')).sort());
 });
 
-it('uses Halo theme colors that have light and dark appearances', () => {
+it('uses appearance tokens and their Halo-derived states in the whole workbench', () => {
+  const sources = import.meta.glob(['./**/*.vue', './*.css'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  });
   const colors = tokenCatalog.tokens
-    .filter(({ mode, type }) => mode === 'appearance' && type === 'color')
-    .map(({ token }) => token);
-  const used = [...viewSource.matchAll(/var\((--ui-color-[\w-]+)\)/g)];
-  expect(used.length).toBeGreaterThan(0);
+    .filter((t) => t.mode === 'appearance' && t.type === 'color')
+    .map((t) => t.token);
+  const code = Object.values(sources).join('\n');
+  const used = [...code.matchAll(/var\((--ui-color-[\w-]+)\)/g)];
+  expect(used.length).toBeGreaterThan(20);
   for (const [, token] of used) {
-    expect(colors).toContain(token);
+    if (colors.includes(token!)) continue;
+    if (token === '--ui-color-surface-hover' || token === '--ui-color-surface-selected') continue;
+    expect(colors).toContain(token!.replace(/-(strong|soft)$/, ''));
   }
+  expect(code).not.toMatch(/#[0-9a-f]{6}\b|v-html\b|useRouteQuery\b|yunext\.cn/i);
 });
