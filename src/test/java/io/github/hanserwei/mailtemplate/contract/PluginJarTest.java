@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -35,6 +36,14 @@ class PluginJarTest {
             assertTrue(spec.required("enabled").isBoolean());
             assertFalse(spec.required("enabled").asBoolean());
             assertEquals("logo.svg", spec.required("logo").asString());
+
+            var components = new String(read(jar, "META-INF/plugin-components.idx"), StandardCharsets.UTF_8)
+                .lines().filter(line -> !line.startsWith("#")).toList();
+            assertEquals(components.stream().distinct().sorted().toList(), components);
+            assertTrue(components.contains("io.github.hanserwei.mailtemplate.MailTemplatePlugin"));
+            for (var component : components) {
+                read(jar, component.replace('.', '/') + ".class");
+            }
 
             var manifest = JsonMapper.shared().readTree(read(jar, MANIFEST));
             assertEquals(Set.of("format", "entry", "style"), Set.copyOf(manifest.propertyNames()));

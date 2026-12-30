@@ -49,6 +49,15 @@ tasks.named('test') {
     exclude '**/PluginJarTest.class'
 }
 
+// Halo devtools 0.9.0 writes components in filesystem traversal order.
+def componentIndex = layout.buildDirectory.file('tmp/META-INF/plugin-components.idx')
+tasks.named('generatePluginComponentsIdx') {
+    doLast {
+        def index = componentIndex.get().asFile
+        index.setText(index.readLines('UTF-8').sort().join('\n') + '\n', 'UTF-8')
+    }
+}
+
 def uiDist = project(':ui').layout.buildDirectory.dir('dist')
 def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
 
