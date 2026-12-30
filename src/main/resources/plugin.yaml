@@ -4,7 +4,9 @@ metadata:
   name: plugin-mail-template
 spec:
   enabled: false
-  requires: ">=2.26.0"
+  requires: ">=2.28.0"
+  displayName: 邮件模板管理
+  description: 管理不同通知类型和语言的邮件模板。
   author:
     name: hanserwei
     website: https://github.com/hanserwei
@@ -12,10 +14,8 @@ spec:
   homepage: https://github.com/hanserwei/plugin-mail-template
   repo: https://github.com/hanserwei/plugin-mail-template
   issues: https://github.com/hanserwei/plugin-mail-template/issues
-  displayName: "邮件模板管理"
-  description: "查看、编辑 邮件模板"
   pluginDependencies:
     "mcp-server?": ">=1.0.0 & <2.0.0"
   license:
-    - name: "GPL-3.0"
-      url: "https://github.com/hanserwei/plugin-mail-template/blob/main/LICENSE"
+    - name: GPL-3.0
+      url: https://github.com/hanserwei/plugin-mail-template/blob/main/LICENSE

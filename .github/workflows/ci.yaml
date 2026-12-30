@@ -2,16 +2,77 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  ci:
-    uses: halo-sigs/reusable-workflows/.github/workflows/plugin-ci.yaml@v4
-    with:
-      node-version: "24"
-      pnpm-version: "10"
-      ui-path: "ui"
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ui/package.json
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build and check the release JAR
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          ./gradlew build
+          cd build/libs
+          jar="plugin-mail-template-$version.jar"
+          sha256sum "$jar" > "$jar.sha256"
+          echo "PLUGIN_JAR=$jar" >> "$GITHUB_ENV"
+
+      - name: Build the 1.1.5 upgrade baseline
+        run: |
+          mkdir "$RUNNER_TEMP/legacy"
+          git archive 3194bfc5bb035a63d5a5e1480b6a51fc2ec245d7 | tar -x -C "$RUNNER_TEMP/legacy"
+          cd "$RUNNER_TEMP/legacy"
+          ./gradlew jar
+      - name: Download Halo 2.28.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.28.1 --repo halo-dev/halo --pattern halo-2.28.1.jar --dir "$RUNNER_TEMP"
+      - name: Test installation, upgrade, Console and SMTP
+        run: |
+          pnpm --dir ui exec playwright install --with-deps chromium --only-shell
+          scripts/test-halo.sh "$RUNNER_TEMP/halo-2.28.1.jar" \
+            "$RUNNER_TEMP/legacy/build/libs/plugin-mail-template-1.1.5.jar" "build/libs/$PLUGIN_JAR"
+          (cd build/libs && sha256sum --check "$PLUGIN_JAR.sha256")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-mail-template
+          if-no-files-found: error
+          path: |
+            build/libs/${{ env.PLUGIN_JAR }}
+            build/libs/${{ env.PLUGIN_JAR }}.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-reports
+          if-no-files-found: ignore
+          path: |
+            build/reports/tests/
+            ui/build/acceptance/

@@ -1,32 +1,32 @@
 plugins {
     id 'java'
-    id "io.freefair.lombok" version "9.2.0"
-    id "run.halo.plugin.devtools" version "0.6.2"
+    id 'run.halo.plugin.devtools' version '0.9.0'
 }
 
-group 'com.kunkunyu.template.mail'
+group = 'io.github.hanserwei.mailtemplate'
 
 repositories {
     mavenCentral()
-    maven { url 'https://s01.oss.sonatype.org/content/repositories/releases' }
-    maven { url 'https://s01.oss.sonatype.org/content/repositories/snapshots/' }
-    maven { url 'https://repo.spring.io/milestone' }
 }
 
 dependencies {
-    implementation platform('run.halo.tools.platform:plugin:2.26.0')
+    implementation platform('run.halo.tools.platform:plugin:2.28.0')
     compileOnly 'run.halo.app:api'
-    compileOnly "run.halo.mcpserver:api:1.0.0"
+    compileOnly 'run.halo.mcpserver:api:1.0.0'
 
     testImplementation 'run.halo.app:api'
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'run.halo.mcpserver:api:1.0.0'
+    testImplementation 'org.springframework:spring-test'
+    testImplementation 'org.mockito:mockito-core'
+    testImplementation 'io.projectreactor:reactor-test'
+    testImplementation 'org.hamcrest:hamcrest'
+    testImplementation 'com.icegreen:greenmail:2.1.19'
+    // Halo's platform also manages JUnit 6. Keep the plugin tests on the JUnit 5 line.
+    testImplementation enforcedPlatform('org.junit:junit-bom:5.14.5')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'tools.jackson.dataformat:jackson-dataformat-yaml'
+    testImplementation 'tools.jackson.core:jackson-databind'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    testCompileOnly "run.halo.mcpserver:api:1.0.0"
-    testRuntimeOnly "run.halo.mcpserver:api:1.0.0"
-}
-
-test {
-    useJUnitPlatform()
 }
 
 java {
@@ -36,28 +36,64 @@ java {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.encoding = "UTF-8"
+    options.encoding = 'UTF-8'
     options.release = 21
 }
 
-tasks.register('processUiResources', Copy) {
-    from project(':ui').layout.buildDirectory.dir('dist')
-    into layout.buildDirectory.dir('resources/main/console')
-    dependsOn project(':ui').tasks.named('assemble')
-    shouldRunAfter tasks.named('processResources')
+tasks.named('processTestResources') {
+    from('docs/console-api.yaml')
 }
 
-tasks.named('classes') {
-    dependsOn tasks.named('processUiResources')
+tasks.named('test') {
+    useJUnitPlatform()
+    exclude '**/PluginJarTest.class'
 }
 
-tasks.named('generatePluginComponentsIdx') {
-    notCompatibleWithConfigurationCache('This task invokes "Task.project" at execution time, which is not supported with configuration cache.')
+def uiDist = project(':ui').layout.buildDirectory.dir('dist')
+def pluginJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+
+tasks.register('verifyPluginJar', Test) {
+    group = 'verification'
+    description = 'Check the final Halo plugin descriptor, Console assets and release contents.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    include '**/PluginJarTest.class'
+    inputs.file(pluginJar)
+    inputs.dir(uiDist)
+    systemProperty 'plugin.jar', pluginJar.get().asFile
+    systemProperty 'plugin.version', project.version
+    systemProperty 'plugin.uiDist', uiDist.get().asFile
+    testLogging.exceptionFormat = 'full'
+}
+
+tasks.named('check') {
+    dependsOn 'verifyPluginJar'
+}
+
+tasks.named('processResources') {
+    dependsOn ':ui:assemble'
+    from(uiDist) {
+        into 'console'
+    }
 }
 
 halo {
-    version = '2.26.0'
-    // 开启 debug 断点模式
-    debug = true
-    suspend = true
+    imageName = 'halohub/halo'
+    version = '2.28.1'
+}
+
+haloPlugin {
+    openApi {
+        groupingRules {
+            mailTemplateApis {
+                displayName = 'Mail Template Console API'
+                pathsToMatch = ['/apis/console.api.mail-template.halo.run/v1alpha1/**']
+            }
+        }
+        groupedApiMappings = ['/v3/api-docs/mailTemplateApis': 'mailTemplateApis.json']
+        generator {
+            outputDir = file('ui/src/api/generated')
+        }
+    }
 }
