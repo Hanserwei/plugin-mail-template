@@ -1,0 +1,242 @@
+openapi: 3.1.0
+info:
+  title: Mail Template Console API
+  version: 2.0.0-alpha.1
+  description: Phase 1 设计稿。所有操作均由 Halo Console 鉴权，路径参数使用 ReasonType 的资源名。
+servers:
+  - url: /apis/console.api.mail-template.halo.run/v1alpha1
+paths:
+  /mailtemplates:
+    get:
+      operationId: ListMailTemplates
+      x-halo-ui-permission: plugin:mail-template:view
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - $ref: '#/components/parameters/Language'
+      responses:
+        '200':
+          description: 按 ReasonType 分页。缺少模板时保留该行，template 返回 null。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [page, size, total, items]
+                properties:
+                  page: {type: integer}
+                  size: {type: integer}
+                  total: {type: integer, format: int64}
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Detail'}
+        default: {$ref: '#/components/responses/Error'}
+  /mailtemplates/{reasonTypeName}:
+    parameters:
+      - $ref: '#/components/parameters/ReasonTypeName'
+    get:
+      operationId: GetMailTemplate
+      x-halo-ui-permission: plugin:mail-template:view
+      parameters:
+        - $ref: '#/components/parameters/Language'
+      responses:
+        '200': {$ref: '#/components/responses/Detail'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: UpdateMailTemplate
+      x-halo-ui-permission: plugin:mail-template:manage
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Draft'
+                - {type: object, minProperties: 1}
+      responses:
+        '200': {$ref: '#/components/responses/Detail'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: RestoreMailTemplate
+      x-halo-ui-permission: plugin:mail-template:manage
+      parameters:
+        - $ref: '#/components/parameters/Language'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': {description: 已恢复指定语言，无响应体。}
+        default: {$ref: '#/components/responses/Error'}
+  /mailtemplates/{reasonTypeName}/validate:
+    parameters:
+      - $ref: '#/components/parameters/ReasonTypeName'
+    post:
+      operationId: ValidateMailTemplate
+      x-halo-ui-permission: plugin:mail-template:manage
+      requestBody: {$ref: '#/components/requestBodies/Draft'}
+      responses:
+        '200':
+          description: 校验通过。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [valid]
+                properties:
+                  valid: {type: boolean, const: true}
+        default: {$ref: '#/components/responses/Error'}
+  /mailtemplates/{reasonTypeName}/preview:
+    parameters:
+      - $ref: '#/components/parameters/ReasonTypeName'
+    post:
+      operationId: PreviewMailTemplate
+      x-halo-ui-permission: plugin:mail-template:manage
+      description: 在内存中合并草稿并使用服务端样例渲染。无写入和投递。
+      requestBody: {$ref: '#/components/requestBodies/Draft'}
+      responses:
+        '200':
+          description: 渲染后的三段内容，不含投递时附加的页脚。
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Preview'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /mailtemplates/{reasonTypeName}/verify-send:
+    parameters:
+      - $ref: '#/components/parameters/ReasonTypeName'
+    post:
+      operationId: VerifySendMailTemplate
+      x-halo-ui-permission: plugin:mail-template:verify
+      description: 无请求体，仅向本人已验证邮箱试发已保存版本。
+      parameters:
+        - $ref: '#/components/parameters/Language'
+      responses:
+        '200': {description: 邮件已提交至 SMTP，无响应体。}
+        default: {$ref: '#/components/responses/Error'}
+  /system-properties:
+    get:
+      operationId: ListMailTemplateSystemProperties
+      x-halo-ui-permission: plugin:mail-template:view
+      responses:
+        '200':
+          description: 系统变量定义，不含真实用户数据。
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, type, description]
+                      properties:
+                        name: {type: string}
+                        type: {type: string}
+                        description: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  parameters:
+    ReasonTypeName:
+      name: reasonTypeName
+      in: path
+      required: true
+      schema: {type: string, minLength: 1}
+    Language:
+      name: language
+      in: query
+      description: Halo 语言键。省略时按操作采用兼容策略，见设计文档。
+      schema: {type: string, minLength: 1, examples: [default, zh_CN, en]}
+    IfMatch:
+      name: If-Match
+      in: header
+      description: 详情返回的 ETag。旧客户端可以省略。
+      schema: {type: string}
+  requestBodies:
+    Draft:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Draft'}
+  schemas:
+    Draft:
+      type: object
+      additionalProperties: false
+      description: 字段可省略，显式 null 非法。正文可用空字符串清空。
+      properties:
+        language: {type: string, minLength: 1}
+        title: {type: string, minLength: 1, maxLength: 10000}
+        rawBody: {type: string, maxLength: 524288}
+        htmlBody: {type: string, maxLength: 524288}
+    Detail:
+      type: object
+      required: [reasonType, template, customized, availableLanguages]
+      properties:
+        reasonType: {type: object, description: Halo ReasonType}
+        template: {type: [object, 'null'], description: 所选的 Halo NotificationTemplate}
+        customized: {type: boolean}
+        savedOverride: {type: object, description: 被遮住的自有 NotificationTemplate，供比较和导出}
+        targetLanguage: {type: string}
+        sourceLanguage: {type: string}
+        availableLanguages:
+          type: array
+          uniqueItems: true
+          items: {type: string}
+        overrideState:
+          type: string
+          enum: [none, legacy, managed, shadowed, conflict, recovering]
+    Preview:
+      type: object
+      required: [targetLanguage, sourceLanguage, sourceName, sourceVersion, title, htmlBody, rawBody, warnings]
+      properties:
+        targetLanguage: {type: string}
+        sourceLanguage: {type: string}
+        sourceName: {type: string}
+        sourceVersion: {type: integer, format: int64}
+        title: {type: string}
+        rawBody: {type: string}
+        htmlBody: {type: string}
+        warnings:
+          type: array
+          items: {type: string}
+    Problem:
+      type: object
+      required: [status, title]
+      properties:
+        status: {type: integer}
+        title: {type: string}
+        detail: {type: string}
+        code: {type: string}
+        field: {type: string}
+        line: {type: integer, minimum: 1}
+        column: {type: integer, minimum: 1}
+  responses:
+    Detail:
+      description: 选中的模板及其来源。
+      headers:
+        ETag:
+          schema: {type: string}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Detail'}
+    Error:
+      description: 请求失败，可能包含字段、行号和列号。
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

@@ -1,0 +1,19 @@
+apiVersion: plugin.halo.run/v1alpha1
+kind: Plugin
+metadata:
+  name: plugin-mail-template
+spec:
+  enabled: false
+  requires: ">=2.28.0"
+  displayName: 邮件模板管理
+  description: 管理不同通知类型和语言的邮件模板。
+  author:
+    name: hanserwei
+    website: https://github.com/hanserwei
+  logo: logo.svg
+  homepage: https://github.com/hanserwei/plugin-mail-template
+  repo: https://github.com/hanserwei/plugin-mail-template
+  issues: https://github.com/hanserwei/plugin-mail-template/issues
+  license:
+    - name: GPL-3.0
+      url: https://github.com/hanserwei/plugin-mail-template/blob/main/LICENSE

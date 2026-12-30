@@ -1,0 +1,38 @@
+plugins {
+    id 'base'
+}
+
+def pnpm = System.getProperty('os.name').startsWith('Windows') ? 'pnpm.cmd' : 'pnpm'
+
+tasks.register('pnpmInstall', Exec) {
+    commandLine pnpm, 'install', '--frozen-lockfile'
+    inputs.files('package.json', 'pnpm-lock.yaml')
+    outputs.file('node_modules/.modules.yaml')
+}
+
+tasks.register('pnpmBuild', Exec) {
+    dependsOn 'pnpmInstall'
+    commandLine pnpm, 'build'
+    inputs.files('package.json', 'pnpm-lock.yaml', 'vite.config.mjs', 'tsconfig.json',
+        '../src/main/resources/plugin.yaml')
+    inputs.dir('src')
+    outputs.dir(layout.buildDirectory.dir('dist'))
+}
+
+tasks.register('typeCheck', Exec) {
+    dependsOn 'pnpmInstall'
+    commandLine pnpm, 'type-check'
+}
+
+tasks.register('testUnit', Exec) {
+    dependsOn 'pnpmInstall'
+    commandLine pnpm, 'test:unit'
+}
+
+tasks.named('assemble') {
+    dependsOn 'pnpmBuild'
+}
+
+tasks.named('check') {
+    dependsOn 'typeCheck', 'testUnit'
+}
